@@ -563,7 +563,21 @@ def _expand_rule_preserving_sentence_case(
 ) -> str:
     expanded = match.expand(replacement)
     source_words = re.findall(r"[^\W\d_]+", match.group(0))
-    if len(source_words) < 2 or any(len(word) != 1 for word in source_words):
+    # К этому моменту «гл.» в значении «главный» уже разобрано
+    # правилом прилагательных. Оставшаяся «глава» зависит от предлога.
+    if match.group(0).casefold() in _HEADING_NOUN_ABBREVIATIONS:
+        case = _noun_abbreviation_case(source, match.start())
+        parsed = first_parse_required(expanded)
+        expanded = safe_inflect(parsed, {case, "sing"}, fallback_word=expanded)
+    # Сохраняем регистр русских словесных сокращений и цепочек
+    # инициалов. Прописные аббревиатуры и латинские титулы имеют
+    # отдельную конвенцию чтения.
+    word_abbreviation = bool(
+        source_words and re.fullmatch(r"[А-ЯЁ][а-яё]+", source_words[0])
+    )
+    if not word_abbreviation and (
+        len(source_words) < 2 or any(len(word) != 1 for word in source_words)
+    ):
         return expanded
     first_source_letter = next((char for char in match.group(0) if char.isalpha()), "")
     if not first_source_letter.isupper():

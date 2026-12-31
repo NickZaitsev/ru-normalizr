@@ -279,6 +279,13 @@ def normalize_heading_numbers(text: str) -> str:
 
     def repl(match: re.Match[str]) -> str:
         head = match.group("head")
+        # В «в книге 300 с.» номер относится к страницам. «Книга 2»
+        # без счётного слова остаётся номером рубрики.
+        if head.casefold() == "книге" and re.match(
+            r"\s+(?:с\.|стр\.|страниц(?:а|ы)?\b)(?!\s*\d)",
+            text[match.end() : match.end() + 24],
+        ):
+            return match.group(0)
         noun_parse = _heading_parse(text, match.start(), head)
         if noun_parse is None:
             return match.group(0)

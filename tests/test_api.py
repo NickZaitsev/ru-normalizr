@@ -161,7 +161,7 @@ class RuNormalizrApiTests(unittest.TestCase):
 
     def test_normalize_keeps_see_chapter_reference_semantics(self):
         text = "(См. главу 10.)"
-        expected = "(смотри главу десятую.)"
+        expected = "(Смотри главу десятую.)"
 
         self.assertEqual(normalize(text), expected)
         self.assertEqual(normalize(text, NormalizeOptions.tts()), expected)
@@ -173,7 +173,7 @@ class RuNormalizrApiTests(unittest.TestCase):
         )
         self.assertEqual(
             normalize("См. главу 10, где описан конфликт."),
-            "смотри главу десятую, где описан конфликт.",
+            "Смотри главу десятую, где описан конфликт.",
         )
         self.assertEqual(
             normalize("В главе 10 автор объясняет принципы эффективного плавания."),
@@ -181,7 +181,7 @@ class RuNormalizrApiTests(unittest.TestCase):
         )
         self.assertEqual(
             normalize("См. главу IV."),
-            "смотри главу четвёртую.",
+            "Смотри главу четвёртую.",
         )
 
     def test_normalize_supports_genitive_chapter_section_and_book_references(self):

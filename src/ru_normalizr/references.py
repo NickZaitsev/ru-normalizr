@@ -116,7 +116,17 @@ REFERENCE_PREPOSITION_PATTERN = re.compile(
 
 def reference_case_from_left(text: str, start: int) -> str:
     """Падеж ссылочного существительного по предлогу непосредственно слева."""
-    match = REFERENCE_PREPOSITION_PATTERN.search(left_context(text, start, 32))
+    context = left_context(text, start, 64)
+    # «На» обозначает и направление («ссылка на»), и место. Меняем
+    # падеж только при явном сказуемом со значением расположения.
+    if re.search(
+        r"\b(?:показан|изображён|изображен|приведён|приведен|представлен)"
+        r"[аоы]?\s+на\s*\Z",
+        context,
+        re.IGNORECASE,
+    ):
+        return "loct"
+    match = REFERENCE_PREPOSITION_PATTERN.search(context)
     if match is None:
         return "nomn"
     return REFERENCE_PREPOSITION_CASES[match.group("word").casefold()]
@@ -145,7 +155,9 @@ _CLAUSE_REFERENCE_MARKERS = {"п": "пункт", "подп": "подпункт",
 #: десятичную дробь. Составной номер обязателен: одиночное «п. 2» остаётся
 #: прежнему владельцу, и эта правка его поведения не меняет.
 CLAUSE_REFERENCE_PATTERN = compile_scan(
-    r"(?<!\w)(?P<marker>подп|пп|п)\.\s*(?P<number>\d+(?:\.\d+)+)(?!\w)",
+    r"(?<!\w)(?:(?P<marker>подп|пп|п)\.\s*|"
+    r"(?P<full>(?:под)?(?:раздел|пункт)(?:а|у|е|ом)?)\s+)"
+    r"(?P<number>\d+(?:\.\d+)+)(?!\w)",
     re.IGNORECASE,
 )
 
@@ -162,6 +174,8 @@ def normalize_clause_references(text: str) -> str:
         number = _render_dotted_number(match.group("number"))
         if number is None:
             return match.group(0)
+        if match.group("full"):
+            return f"{match.group('full')} {number}"
         lemma = _CLAUSE_REFERENCE_MARKERS[match.group("marker").casefold()]
         case = reference_case_from_left(text, match.start())
         noun = _CLAUSE_REFERENCE_FORMS[lemma][case]
@@ -203,10 +217,10 @@ NUMBERED_REFERENCE_PATTERN = compile_scan(
 )
 
 
-#: Директива «см.»/«смотри» управляет всем перечислением ссылок: по принятой
+#: Директива «см.», «смотри» или «сравните» управляет всем перечислением ссылок: по принятой
 #: конвенции ссылочное существительное при ней стоит в винительном.
 _REFERENCE_DIRECTIVE_PATTERN = re.compile(
-    r"""(?:^|[\s(\[«„“])(?:см\.|смотри)\s*\Z""", re.IGNORECASE
+    r"""(?:^|[\s(\[«„“])(?:см\.|смотри|сравни(?:те)?)\s*\Z""", re.IGNORECASE
 )
 #: Хвост перечисления: разделитель («, », « и ») или один уже перечисленный
 #: элемент («рис. 2 », «таблицу три, »). Снимается с конца левого контекста,
@@ -222,8 +236,8 @@ _REFERENCE_ENUMERATION_ITEM_PATTERN = re.compile(
 _REFERENCE_ENUMERATION_DEPTH = 6
 
 
-def _see_directive_governs(text: str, start: int) -> bool:
-    """Ссылка стоит в перечислении, которым управляет «см.»/«смотри»."""
+def _reference_directive_governs(text: str, start: int) -> bool:
+    """Ссылка стоит в перечислении, которым управляет «см.», «смотри» или «сравните»."""
     context = left_context(text, start, 96)
     for _ in range(_REFERENCE_ENUMERATION_DEPTH):
         if _REFERENCE_DIRECTIVE_PATTERN.search(context):
@@ -292,11 +306,11 @@ def normalize_numbered_references(text: str) -> str:
         continues_chain = (
             chain_case is not None
             and chain_end >= 0
-            and not text[chain_end : match.start()].strip()
+            and text[chain_end : match.start()].strip().casefold() in {"", "и", "или"}
         )
         if continues_chain:
             case = chain_case or "nomn"
-        elif _see_directive_governs(text, match.start()):
+        elif _reference_directive_governs(text, match.start()):
             case = "accs"
         else:
             case = reference_case_from_left(text, match.start())

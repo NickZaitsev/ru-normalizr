@@ -88,7 +88,7 @@ TEXT_DATE_RANGE_CASES = {
 }
 TEXT_DATE_FROM_TO_PATTERN = compile_scan(
     r"\b(?P<start_prep>с|со)\s+(?P<day1>\d{1,2})\s+"
-    r"(?P<end_prep>по|до)\s+(?P<day2>\d{1,2})\s+(?P<month>"
+    r"(?P<end_prep>по|до|на)\s+(?P<day2>\d{1,2})\s+(?P<month>"
     + MONTH_NAME_FRAGMENT
     + r")"
     + YEAR_TAIL_FRAGMENT,
@@ -297,7 +297,7 @@ def _date_year_tail(source_text: str, match: re.Match[str], year: str) -> str:
 def normalize_text_dates(text: str) -> str:
     def from_to_repl(match: re.Match[str]) -> str:
         day1_word = _day_to_ordinal(int(match.group("day1")), case="genitive")
-        end_case = "accusative" if match.group("end_prep").lower() == "по" else "genitive"
+        end_case = TEXT_DATE_RANGE_CASES[match.group("end_prep").lower()]
         day2_word = _day_to_ordinal(int(match.group("day2")), case=end_case)
         if day1_word is None or day2_word is None:
             return match.group(0)

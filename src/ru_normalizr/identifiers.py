@@ -109,6 +109,14 @@ DIGIT_SEQUENCE_IDENTIFIER_LABELS = ("ИНН", "ОГРНИП", "ОГРН", "КП�
 #: значимы. Точка произносится словом, дефис и двоеточие дают паузу.
 GROUPED_IDENTIFIER_LABELS = ("ГОСТ", "ISO", "IEC")
 
+# Только явная метка одноразового кода. Не забираем начало составного
+# идентификатора или дроби, даже если первая группа подходит по длине.
+_CONFIRMATION_CODE_PATTERN = compile_scan(
+    r"\bкод[ \t ]+подтверждения(?:[ \t ]*:[ \t ]*|[ \t ]+)"
+    r"(?P<digits>[0-9]{4,8})(?!\w|[.,:/-]\d)",
+    re.IGNORECASE,
+)
+
 #: Список закрыт намеренно: метка и форма кода вместе определяют класс записи,
 #: и неизвестное сокращение перед числом идентификатором не объявляется. «ТУ» и
 #: «ОСТ» здесь отсутствуют по той же причине — они совпадают с прописной формой
@@ -406,6 +414,11 @@ def normalize_labelled_identifiers(
         tail = inflect_numeral_string(match.group("tail"), "nomn")
         return f"{head} {name} {tail}"
 
+    def read_confirmation(match: re.Match[str]) -> str:
+        prefix = match.group(0)[: match.start("digits") - match.start()]
+        return f"{prefix.rstrip()} {_read_digits_one_by_one(match.group('digits'))}"
+
+    text = _CONFIRMATION_CODE_PATTERN.sub(read_confirmation, text)
     text = LABELLED_IDENTIFIER_PATTERN.sub(read_labelled, text)
     return COMPACT_ALPHANUMERIC_CODE_PATTERN.sub(read_compact_code, text)
 
@@ -442,6 +455,16 @@ def fix_glued_numbers(text: str) -> str:
     def fix_glued(match: re.Match[str]) -> str:
         num, word = match.group(1), match.group(2)
         start = match.start()
+        # У дроби нет порядкового наращения: в «1,5м» и «1.5А»
+        # единица важнее омонимичного суффикса. Индексы «рис. 1.5А»
+        # к этому моменту уже разобраны как ссылки.
+        if (
+            start >= 2
+            and text[start - 1] in ".,"
+            and text[start - 2].isdecimal()
+            and is_unit_token(word)
+        ):
+            return f"{num} {word}"
         previous_is_letter = start > 0 and text[start - 1].isalpha()
         previous_is_spaced_letter = _standalone_letter_precedes(text, start)
         embedded_in_alphanumeric_code = (

@@ -712,7 +712,7 @@ class RuNormalizrReportedRegressionTests(unittest.TestCase):
     def test_abbreviated_chapter_number_is_inflected_before_abbreviation_stage(self):
         self.assertEqual(
             normalize("См. гл. 5 и рис. 3."),
-            "смотри главу пятую и рисунок три.",
+            "Смотри главу пятую и рисунок три.",
         )
         self.assertEqual(normalize("гл. без номера"), "глава без номера")
 

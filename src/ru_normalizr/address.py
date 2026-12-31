@@ -61,6 +61,7 @@ ADDRESS_ABBREVIATIONS: dict[str, AddressAbbreviation] = {
     "влд.": AddressAbbreviation("владение", _NUMBERED),
     "вл.": AddressAbbreviation("владение", _NUMBERED, ambiguous=True),
     "пом.": AddressAbbreviation("помещение", _NUMBERED),
+    "каб.": AddressAbbreviation("кабинет", _NUMBERED),
     "оф.": AddressAbbreviation("офис", _NUMBERED),
     "эт.": AddressAbbreviation("этаж", _NUMBERED),
     "лит.": AddressAbbreviation("литера", _NUMBERED, ambiguous=True),
@@ -108,7 +109,7 @@ _NUMBER_VALUE = r"\d+(?:[/-]\d+)?[А-ЯЁа-яёA-Za-z]?(?!\w)"
 # a stray lowercase word.
 _ADDRESS_ELEMENT_PATTERN = compile_scan(
     rf"(?<![\w.])(?P<abbr>(?i:{_ABBREVIATION_ALTERNATION}))(?P<gap>[ \t]*)"
-    rf"(?:(?P<name>{_NAME_VALUE})|(?P<number>{_NUMBER_VALUE}))"
+    rf"(?:(?P<name>(?:(?P<water>реки|канала|озера|залива)[ \t]+)?{_NAME_VALUE})|(?P<number>{_NUMBER_VALUE}))"
 )
 _ADDRESS_HINT_PATTERN = compile_scan(rf"(?i:{_ABBREVIATION_ALTERNATION})")
 _CHAIN_GAP_PATTERN = compile_scan(r"[ \t]*[,;]?[ \t]*")
@@ -127,6 +128,8 @@ _SUBSTANTIVE_POS = {"NOUN", "ADJF"}
 def _specification(match: re.Match[str]) -> AddressAbbreviation | None:
     spec = ADDRESS_ABBREVIATIONS.get(match.group("abbr").lower())
     if spec is None:
+        return None
+    if match.group("water") and spec.lemma != "набережная":
         return None
     kind = _NAMED if match.group("name") is not None else _NUMBERED
     return spec if spec.kind == kind else None
@@ -162,7 +165,8 @@ def _target_case(text: str, chain_start: int, match: re.Match[str]) -> str:
     if not candidates:
         return "nomn"
     name = match.group("name")
-    if name is not None:
+    # Родительный «канала» зависит от набережной, а не от предлога.
+    if name is not None and not match.group("water"):
         available = _name_cases(name)
         # A nominative reading means the name is an uninflected apposition
         # («в микрорайоне Северный»), so it carries no case signal at all. Only

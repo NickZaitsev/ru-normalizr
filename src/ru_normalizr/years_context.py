@@ -125,4 +125,12 @@ def should_treat_as_implicit_year(
                 following_tokens[next_idx]
             ):
                 return False
+    # «Уже» перед личной формой глагола — наречие времени, хотя
+    # словарь допускает и сравнительную степень от «узкий».
+    if (
+        len(following_tokens) >= 2
+        and following_tokens[0] == "уже"
+        and any(p.tag.POS == "VERB" for p in parse_word(following_tokens[1]))
+    ):
+        return True
     return not _is_non_year_following_token(following_tokens[0])

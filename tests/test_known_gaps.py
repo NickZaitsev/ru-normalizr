@@ -13,15 +13,6 @@ from .conftest import CheckTts
 
 #: Пробелы, найденные точечными проверками, а не сплошным чтением книги.
 HANDWRITTEN_GAP_CASES = (
-    pytest.param(
-        "В книге 300 с., поэтому её удобно брать в дорогу.",
-        "В книге триста с., поэтому её удобно брать в дорогу.",
-        id="page_count_after_book_is_misread_as_book_ordinal",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="book context treats a page count as the ordinal number of a book",
-        ),
-    ),
     # НЕ РЕШАЕТСЯ: запись неоднозначна в самом исходнике. Латинское «K» после
     # числа — кельвины, но та же запись означает тысячи («300K подписчиков»),
     # а кириллическое «К» после числа — ещё и литеру корпуса или комнатность.
@@ -69,61 +60,6 @@ HANDWRITTEN_GAP_CASES = (
 
 #: Найдено прогоном по книжному корпусу benchmarks/corpus.
 CORPUS_SWEEP_GAP_CASES = (
-    # Голый год после «в» читается годом, если дальше идёт глагол или
-    # существительное («в тысяча семьсот шестом он указал»), но наречие между
-    # ними признак года снимает, и год превращается в обычное число.
-    # Расхождение найдено разбором полного корпуса: до `74c0e4f` фраза читалась
-    # верно, правило падежей после этого стало решать её как число.
-    pytest.param(
-        "Донесение 1705 года говорит неопределённо о воровстве, а в 1706 уже "
-        "указывает прямо на лица.",
-        "Донесение тысяча семьсот пятого года говорит неопределённо о воровстве, а "
-        "в тысяча семьсот шестом уже указывает прямо на лица.",
-        id="bare_year_before_an_adverb_reads_as_a_plain_number",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="an adverb between the year and its verb drops the year reading",
-        ),
-    ),
-    # Трёхзначный год перед словом «года» читается количественным, хотя
-    # четырёхзначный на том же месте читается порядковым («раньше тысяча
-    # девятьсот семнадцатого года»). Одинаково для «до», «после» и «ранее».
-    pytest.param(
-        "Летописец ошибся, и Рюрик пришёл ранее 862 года, чем принято считать.",
-        "Летописец ошибся, и Рюрик пришёл ранее восемьсот шестьдесят второго "
-        "года, чем принято считать.",
-        id="three_digit_year_before_the_word_year_reads_as_a_cardinal",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="a three-digit year is not recognized before the noun «года»",
-        ),
-    ),
-    # «на» перед ссылкой не даёт падежа: у него есть и местное чтение
-    # («показано на рисунке»), и целевое («ссылка на рисунок»), поэтому ссылка
-    # остаётся именительной и в местном контексте выходит несогласованной.
-    pytest.param(
-        "Связи в кольце показаны на рис. 1.5, и они строго чередуются.",
-        "Связи в кольце показаны на рисунке один точка пять, и они строго "
-        "чередуются.",
-        id="reference_after_na_stays_nominative",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="«на» governs both the locative and the accusative reading",
-        ),
-    ),
-    # Единица без пробела после дроби с точкой остаётся при числе дефисом:
-    # «1.5А» читается «одну целую пять десятых-А». Пробел («1,5 А») читается
-    # верно, и ссылка с маркером слева тоже.
-    pytest.param(
-        "Ток в цепи составил 1.5А в момент замыкания цепи.",
-        "Ток в цепи составил одну целую пять десятых ампера в момент "
-        "замыкания цепи.",
-        id="glued_unit_after_a_dotted_decimal_keeps_the_hyphen",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="a unit symbol glued to a dot-separated decimal is not expanded",
-        ),
-    ),
     # Годы жизни при имени — перечисление без вершины, и падеж у членов ряда
     # получается разным: «одну тысячу семьсот сорок двух» вместо
     # именительного. Вершина ряда тут не нужна: это не количество.
@@ -313,42 +249,6 @@ BOOK_01_GAP_CASES = (
 #: содержит, поэтому ни один из этих пробелов тестами не ловился. Подробный
 #: разбор причин и предлагаемых правок — docs/ISSUES.md.
 REVIEW_2026_09_GAP_CASES = (
-    # Римский номер рубрики раскрывает сокращение «гл.», но само
-    # существительное остаётся в именительном: падеж от предлога получает
-    # только порядковое. У арабского номера («в гл. 5») согласуются оба слова.
-    pytest.param(
-        "Об этом сказано в гл. XLII, где описаны обычаи северных народов.",
-        "Об этом сказано в главе сорок второй, где описаны обычаи северных народов.",
-        id="roman_chapter_number_leaves_the_noun_in_the_nominative",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="the roman heading pass inflects the ordinal but not the "
-            "heading noun it expands from «гл.»",
-        ),
-    ),
-    # «Гл.» перед родительным целого читается существительным «глава», но
-    # литеральная подстановка даёт только именительный и только строчную
-    # букву: падеж от предлога и позиция в начале предложения теряются.
-    pytest.param(
-        "Это сказано в гл. книги о завоевании Сибири.",
-        "Это сказано в главе книги о завоевании Сибири.",
-        id="chapter_noun_before_a_genitive_whole_stays_in_the_nominative",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="the literal «гл.» rule substitutes one form and ignores the "
-            "governing preposition",
-        ),
-    ),
-    pytest.param(
-        "Гл. книги посвящена завоеванию Сибири.",
-        "Глава книги посвящена завоеванию Сибири.",
-        id="chapter_noun_at_sentence_start_loses_its_capital",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="the literal «гл.» rule substitutes a lowercase form "
-            "regardless of the sentence boundary",
-        ),
-    ),
     # --- Дефекты, меняющие смысл: число теряет цифру или значение -------------
     #
     # Имя собственное с номером перед знаком конца клаузы всё ещё теряет цифру:
@@ -433,20 +333,6 @@ REVIEW_2026_09_GAP_CASES = (
 #: Пробелы, найденные сплошной проверкой современного корпуса
 #: `tests/data/modern_normalization.json` (фаза 7 плана нормализации).
 MODERN_CORPUS_GAP_CASES = (
-    # --- Даты -------------------------------------------------------------------
-    #
-    # В диапазоне «с 15 на 22 сентября» название месяца относится к обеим
-    # датам, но первое число разбирается без месяца и читается количественным.
-    pytest.param(
-        "Заседание перенесли с 15 на 22 сентября по просьбе защиты.",
-        "Заседание перенесли с пятнадцатого на двадцать второе сентября по просьбе "
-        "защиты.",
-        id="day_range_before_a_month_reads_the_first_day_as_a_cardinal",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="the first day of a day-to-day range does not inherit the month",
-        ),
-    ),
     # --- Управление числом ------------------------------------------------------
     #
     # «Принять участие» — устойчивое сочетание с уже занятым винительным
@@ -486,8 +372,6 @@ MODERN_CORPUS_GAP_CASES = (
             reason="the coordinated noun keeps its surface form while the numeral inflects",
         ),
     ),
-    # --- Единицы измерения ------------------------------------------------------
-    #
     # --- Ссылочные существительные ----------------------------------------------
     #
     # Номер страницы — метка в именительном (см. conventions.md), но после
@@ -501,39 +385,6 @@ MODERN_CORPUS_GAP_CASES = (
             reason="a label number after «на стр.» is inflected as an ordinal",
         ),
     ),
-    # «На рис. 7» требует предложного: «на рисунке семь». Ссылочное
-    # существительное получает от «на» винительный.
-    pytest.param(
-        "Схема показана на рис. 7.",
-        "Схема показана на рисунке семь.",
-        id="reference_noun_after_na_takes_the_accusative",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="«на» before a reference noun is read as an accusative direction",
-        ),
-    ),
-    # Второе однородное ссылочное существительное теряет управление глагола и
-    # остаётся в именительном.
-    pytest.param(
-        "Сравните рис. 7 и табл. 4 в конце главы.",
-        "Сравните рисунок семь и таблицу четыре в конце главы.",
-        id="coordinated_reference_noun_loses_the_governing_case",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="the second reference noun of a pair falls back to the nominative",
-        ),
-    ),
-    # Иерархический номер после полнословной метки читается десятичной дробью,
-    # хотя после сокращения («п. 4.2») он верно читается по компонентам.
-    pytest.param(
-        "В разделе 3.2 приведены 2 примера расчёта.",
-        "В разделе три точка два приведены два примера расчёта.",
-        id="hierarchical_number_after_a_full_word_label_reads_as_a_decimal",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="a full-word label does not mark the following number as hierarchical",
-        ),
-    ),
     # --- Сокращения -------------------------------------------------------------
     #
     # «Т.» перед номером тома не раскрывается: сокращение неоднозначно
@@ -545,39 +396,6 @@ MODERN_CORPUS_GAP_CASES = (
         marks=pytest.mark.xfail(
             strict=True,
             reason="«т.» before a rubric number is not resolved as «том»",
-        ),
-    ),
-    # «Каб.» отсутствует в реестре ссылочных сокращений и уходит в озвучку как есть.
-    pytest.param(
-        "Приём заявлений идёт в каб. 305 с 9:00 до 18:00.",
-        "Приём заявлений идёт в кабинете триста пять с девяти часов ноля минут до "
-        "восемнадцати часов ноля минут.",
-        id="room_abbreviation_before_a_number_stays_unexpanded",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="«каб.» is missing from the reference-noun registry",
-        ),
-    ),
-    # «Наб.» не раскрывается, а следующее слово получает заглавную от точки
-    # сокращения, как будто началось новое предложение.
-    pytest.param(
-        "Адрес: наб. реки Фонтанки, д. 7, кв. 41.",
-        "Адрес: набережная реки Фонтанки, дом семь, квартира сорок один.",
-        id="embankment_abbreviation_capitalizes_the_next_word",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="«наб.» is unexpanded and its dot is treated as a sentence end",
-        ),
-    ),
-    # Раскрытие сокращения в начале предложения теряет заглавную: «См.»
-    # читается как «смотри».
-    pytest.param(
-        "См. приложение к договору перед подписанием.",
-        "Смотри приложение к договору перед подписанием.",
-        id="word_abbreviation_at_sentence_start_loses_its_capital",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="expanded word abbreviations do not restore the sentence-initial capital",
         ),
     ),
 )
@@ -601,28 +419,6 @@ E2E_KNOWN_GAP_CASES = (
     *REVIEW_2026_09_GAP_CASES,
     *MODERN_CORPUS_GAP_CASES,
 )
-
-
-@pytest.mark.parametrize(
-    ("source", "expected"),
-    (
-        pytest.param(
-            "Ваш код подтверждения: 482913. Никому его не сообщайте.",
-            "Ваш код подтверждения: четыре восемь два девять один три. "
-            "Никому его не сообщайте.",
-            id="confirmation_code_read_digit_by_digit",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="confirmation code labels do not protect digits from cardinal rendering",
-            ),
-        ),
-    ),
-)
-def test_ruvoice_review_known_gaps(
-    check_tts: CheckTts, source: str, expected: str
-) -> None:
-    """Пробелы сравнительного обзора; правила ruvoice в проект не переносились."""
-    check_tts(source, expected)
 
 
 @pytest.mark.parametrize(("source", "expected"), E2E_KNOWN_GAP_CASES)

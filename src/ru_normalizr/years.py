@@ -891,6 +891,19 @@ def normalize_years(text: str) -> str:
             and not is_counting_form
             and not is_decimal_tail
         )
+        # «Прошло 102 года» допускает счёт, но после указателя времени
+        # длительность потребовала бы родительного «лет» («после 102 лет»).
+        if (
+            100 <= year < 1000
+            and word_lower == "года"
+            and not is_decimal_tail
+            and re.search(
+                r"\b(?:до|после|ранее|позднее|раньше|позже)\s+\Z",
+                text[max(0, year_start - 24) : year_start],
+                re.IGNORECASE,
+            )
+        ):
+            is_year_naming_word = True
         if not is_year_naming_word and year < 1000 and not is_abbrev:
             return m.group(0)
         if is_abbrev and has_mass_measurement_context(text, m.start()):
