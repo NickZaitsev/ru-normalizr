@@ -10,7 +10,12 @@ from ._morph import (
     parse_word,
     word_is_known,
 )
-from .abbreviation_context import should_keep_terminal_abbreviation_dot
+from .abbreviation_context import (
+    REFERENCE_DIRECTIVE,
+    REFERENCE_DIRECTIVE_PATTERN,
+    detached_heading_case,
+    should_keep_terminal_abbreviation_dot,
+)
 from .abbreviation_rules import (
     ABBREVIATION_LITERAL_HINTS,
     ABBREVIATION_PATTERNS,
@@ -566,7 +571,9 @@ def _expand_rule_preserving_sentence_case(
     # К этому моменту «гл.» в значении «главный» уже разобрано
     # правилом прилагательных. Оставшаяся «глава» зависит от предлога.
     if match.group(0).casefold() in _HEADING_NOUN_ABBREVIATIONS:
-        case = _noun_abbreviation_case(source, match.start())
+        case = detached_heading_case(source, match.start()) or _noun_abbreviation_case(
+            source, match.start()
+        )
         parsed = first_parse_required(expanded)
         expanded = safe_inflect(parsed, {case, "sing"}, fallback_word=expanded)
     # Сохраняем регистр русских словесных сокращений и цепочек
@@ -596,6 +603,15 @@ def _expand_rule_preserving_sentence_case(
         + expanded[first_expansion_letter].upper()
         + expanded[first_expansion_letter + 1 :]
     )
+
+
+# В ссылке порядок уже задан. Читаем инициалы, не пытаясь угадать
+# последнюю часть составного имени и поставить после неё точку.
+_REFERENCE_INITIALS = compile_scan(
+    rf"\b(?P<lead>(?i:{REFERENCE_DIRECTIVE})[ \t ]+)"
+    r"(?P<first>[А-ЯЁ])\.(?:(?P<sep>[ \t ]*|-)(?P<second>[А-ЯЁ])\.)?"
+    r"(?=[ \t ]+(?:(?:де|ле|ван|фон|дер|ла|да)[ \t ]+)*[А-ЯЁA-Z][а-яёa-z])"
+)
 
 
 def expand_person_initials(
@@ -699,8 +715,13 @@ def expand_person_initials(
             return False, False
         return True, False
 
+    def is_directive(token: str) -> bool:
+        # После раскрытия «См.» заглавное «Смотри» попадает в шаблон
+        # фамилии с любой стороны инициалов. Не отбираем их у имени.
+        return REFERENCE_DIRECTIVE_PATTERN.fullmatch(token) is not None
+
     def repl_surname_initials(match):
-        if has_following_person_name_token(match.end()):
+        if is_directive(match.group("surname")) or has_following_person_name_token(match.end()):
             return match.group(0)
         surname = match.group("surname")
         i1 = initial_name(match.group("i1"))
@@ -728,7 +749,7 @@ def expand_person_initials(
         if has_following_person_name_token(match.end()):
             return match.group(0)
         surname = match.group("surname")
-        if not is_likely_person_name_token(surname):
+        if is_directive(surname) or not is_likely_person_name_token(surname):
             return match.group(0)
         i1 = initial_name(match.group("i1"))
         is_final, has_clause_punctuation = choose_tail(match.end())
@@ -750,6 +771,8 @@ def expand_person_initials(
         )
 
     def repl_initials_surname(match):
+        if is_directive(match.group("surname")):
+            return match.group(0)
         i1 = initial_name(match.group("i1"))
         i2 = initial_name(match.group("i2"))
         surname = match.group("surname")
@@ -769,7 +792,7 @@ def expand_person_initials(
 
     def repl_single_initial_surname(match):
         surname = match.group("surname")
-        if not is_likely_person_name_token(surname):
+        if is_directive(surname) or not is_likely_person_name_token(surname):
             return match.group(0)
         i1 = initial_name(match.group("i1"))
         is_final, _has_clause_punctuation = choose_tail(match.end())
@@ -786,6 +809,14 @@ def expand_person_initials(
             return f"{i1} {surname}{terminal}"
         return f"{i1} {surname}"
 
+    def reference_initials(match: re.Match[str]) -> str:
+        reading = initial_name(match["first"])
+        if match["second"]:
+            separator = "-" if match["sep"] == "-" else " "
+            reading += separator + initial_name(match["second"])
+        return match["lead"] + reading
+
+    text = _REFERENCE_INITIALS.sub(reference_initials, text)
     text = PERSON_SURNAME_INITIALS_PATTERN.sub(repl_surname_initials, text)
     text = PERSON_INITIALS_SURNAME_PATTERN.sub(repl_initials_surname, text)
     text = PERSON_SURNAME_SINGLE_INITIAL_PATTERN.sub(repl_surname_single_initial, text)

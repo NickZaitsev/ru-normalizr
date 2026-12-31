@@ -5,6 +5,7 @@ import re
 import roman
 
 from ._morph import canonicalize_case, parse_word, word_is_known
+from .abbreviation_context import detached_heading_case
 from .constants import KNOWN_ABBREVIATIONS
 from .numerals._constants import is_exact_unit_token
 from .numerals._helpers import get_numeral_case
@@ -749,6 +750,11 @@ def _heading_noun_precedes(text: str, start: int) -> bool:
     trimmed = left.rstrip()
     if trimmed == left or not trimmed:
         return False
+    if trimmed.endswith("."):
+        # После препроцесса «гл. V § 32» справа уже слово «параграф».
+        # Номер относится к рубрике слева.
+        marker = re.search(r"\b([А-ЯЁа-яё]+)\.$", trimmed)
+        return bool(marker and marker[1].casefold() in _ROMAN_HEADING_ABBREVIATION_LEMMAS)
     word_match = re.search(r"[А-ЯЁа-яё]+$", trimmed)
     if word_match is None:
         return False
@@ -989,7 +995,7 @@ def _render_abbreviated_heading(text: str, match: re.Match[str]) -> str:
         number = roman.fromRoman(match.group("roman").upper())
     except roman.InvalidRomanNumeralError:
         return match.group(0)
-    case = _infer_abbreviated_context_case(
+    case = detached_heading_case(text, match.start()) or _infer_abbreviated_context_case(
         text, match, lemma, _HEAD_LOCATIVE_PREPOSITIONS
     )
     ordinal = _render_ordinal_for_context_noun(number, noun_parse, case=case)

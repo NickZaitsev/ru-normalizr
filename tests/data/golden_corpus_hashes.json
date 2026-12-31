@@ -22,8 +22,8 @@
       "03_karamzin_history_of_russian_state": {
         "input_chars": 4495192,
         "input_sha256": "0a797ad3b7f2678f9d805f2e575024d01e1f84f41c2da0e9bbaf9ed97b5efc6d",
-        "output_chars": 4579647,
-        "output_sha256": "7ffc4f59763f5e82626980f72ce3c445fa409500673206358edddacb4d651a72"
+        "output_chars": 4579645,
+        "output_sha256": "54f9aeb1110f3999f010a34cf4812df41cf62f5bc5402e5b8dc271614527c02d"
       },
       "04_kostomarov_russian_history_biographies": {
         "input_chars": 4262689,
@@ -71,7 +71,7 @@
         "input_chars": 200000,
         "input_sha256": "c54239da14b304e450b93334d1783417fa0b5552b22c0c7d71a8f5820c920c08",
         "output_chars": 209197,
-        "output_sha256": "89078ce9076489891ad4de799be4182fe8dc25ef566536007f027e2d7a6ba12c"
+        "output_sha256": "c7c1f574fa2b625b3f6e76ac198f21e39e9918463d96550ffd678dd2d4d7bf86"
       },
       "04_kostomarov_russian_history_biographies": {
         "input_chars": 200000,

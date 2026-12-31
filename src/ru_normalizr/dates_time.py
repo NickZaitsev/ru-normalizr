@@ -86,12 +86,16 @@ TEXT_DATE_RANGE_CASES = {
     "до": "genitive",
     "от": "genitive",
 }
+# У двойной даты, диапазона и перечисления перед месяцем обязательно
+# есть два числа с разделителем. Поиск от цифры позволяет пропустить
+# четыре полнотекстовых прохода по обычной прозе.
+_MULTIPLE_DAYS = re.compile(
+    r"\d\s*(?:[–—,/-]|и|на|по|до)\s*\d{1,2}\s+" + MONTH_NAME_FRAGMENT, re.IGNORECASE
+)
 TEXT_DATE_FROM_TO_PATTERN = compile_scan(
     r"\b(?P<start_prep>с|со)\s+(?P<day1>\d{1,2})\s+"
-    r"(?P<end_prep>по|до|на)\s+(?P<day2>\d{1,2})\s+(?P<month>"
-    + MONTH_NAME_FRAGMENT
-    + r")"
-    + YEAR_TAIL_FRAGMENT,
+    r"(?P<end_prep>по|до|на)\s+(?P<day2>\d{1,2})(?!\w)"
+    r"(?:\s+(?P<month>" + MONTH_NAME_FRAGMENT + r")" + YEAR_TAIL_FRAGMENT + r")?",
     re.IGNORECASE,
 )
 TEXT_DATE_RANGE_PATTERN = compile_scan(
@@ -303,8 +307,11 @@ def normalize_text_dates(text: str) -> str:
             return match.group(0)
         result = (
             f"{match.group('start_prep')} {day1_word} {match.group('end_prep')} "
-            f"{day2_word} {_month_output(match.group('month'))}"
+            f"{day2_word}"
         )
+        if not match.group("month"):
+            return result
+        result += f" {_month_output(match.group('month'))}"
         if match.group("year"):
             result += _date_year_tail(text, match, match.group("year"))
         return result + _era_tail_dot(text, match)
@@ -397,11 +404,35 @@ def normalize_text_dates(text: str) -> str:
             return match.group(0)
         return f"{day1_word} / {day2_word} {_month_output(match.group('month'))}"
 
-    text = SLASH_DOUBLE_DATE_PATTERN.sub(slash_double_date_repl, text)
+    multiple_days = _MULTIPLE_DAYS.search(text) is not None
+    if multiple_days:
+        text = SLASH_DOUBLE_DATE_PATTERN.sub(slash_double_date_repl, text)
     text = MONTH_FIRST_DATE_PATTERN.sub(month_first_repl, text)
-    text = TEXT_DATE_FROM_TO_PATTERN.sub(from_to_repl, text)
-    text = TEXT_DATE_RANGE_PATTERN.sub(range_repl, text)
-    text = TEXT_DATE_LIST_PATTERN.sub(list_repl, text)
+    if multiple_days:
+        # Месяц завершает перечисление. До него пары могут означать
+        # обычные числа, поэтому откладываем замену до конца цепочки.
+        pending: list[re.Match[str]] = []
+        pieces: list[str] = []
+        cursor = 0
+        for match in TEXT_DATE_FROM_TO_PATTERN.finditer(text):
+            if pending and not re.fullmatch(
+                r"\s*(?:,|и|или)\s*", text[pending[-1].end() : match.start()], re.IGNORECASE
+            ):
+                pending.clear()
+            if not all(1 <= int(match[key]) <= 31 for key in ("day1", "day2")):
+                pending.clear()
+                continue
+            pending.append(match)
+            if match.group("month"):
+                for pair in pending:
+                    pieces.extend((text[cursor : pair.start()], from_to_repl(pair)))
+                    cursor = pair.end()
+                pending.clear()
+        if pieces:
+            pieces.append(text[cursor:])
+            text = "".join(pieces)
+        text = TEXT_DATE_RANGE_PATTERN.sub(range_repl, text)
+        text = TEXT_DATE_LIST_PATTERN.sub(list_repl, text)
     return TEXT_DATE_PATTERN.sub(repl, text)
 
 

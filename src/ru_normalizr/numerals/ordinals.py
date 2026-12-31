@@ -4,6 +4,7 @@ import logging
 import re
 
 from .._morph import canonicalize_case, parse_word, word_is_known
+from ..abbreviation_context import detached_heading_case
 from ..constants import RU_VOWELS
 from ..ordinal_utils import (
     render_ordinal,
@@ -18,12 +19,9 @@ from .numeric_suffixes import is_numeric_suffix, normalize_numeric_suffixes
 logger = logging.getLogger(__name__)
 
 HEADING_WORDS_PATTERN = (
-    r"глава|главы|главе|главу|главой|главами|главах|"
-    r"часть|части|частью|частях|"
-    r"раздел|раздела|разделе|разделу|разделом|разделах|"
-    r"том|тома|томе|томом|томах|"
-    r"книга|книги|книге|книгой|книгах|"
-    r"квартал|квартала|квартале|кварталу|кварталом|кварталах"
+    r"глав(?:[аыеу]|ой|ами|ах)|част(?:ь|и|ью|ях)|"
+    r"раздел(?:[аеу]|ом|ах)?|том(?:[ае]|ом|ах)?|"
+    r"книг(?:[аие]|ой|ах)|квартал(?:[аеу]|ом|ах)?"
 )
 AMBIGUOUS_HEADING_WORDS = {
     "главы",
@@ -66,11 +64,8 @@ HEADING_CONTEXT_CASES = {
     "про": "accs",
 }
 SINGULAR_HEADING_WORDS_PATTERN = (
-    r"глава|главы|главе|главу|главой|"
-    r"часть|части|частью|"
-    r"раздел|раздела|разделе|разделу|"
-    r"книга|книги|книге|книгой|"
-    r"квартал|квартала|квартале|кварталу|кварталом"
+    r"глав(?:[аыеу]|ой)|част(?:ь|и|ью)|раздел[аеу]?|"
+    r"книг(?:[аие]|ой)|квартал(?:[аеу]|ом)?"
 )
 HEADING_RANGE_PATTERN = compile_scan(
     rf"\b(?P<head>{HEADING_WORDS_PATTERN})\s+(?P<left>\d+)\s*[–—-]\s*(?P<right>\d+)\b",
@@ -221,7 +216,9 @@ def normalize_heading_ranges(text: str) -> str:
             ),
             "",
         )
-        target_case = HEADING_CONTEXT_CASES.get(left_word, "nomn")
+        target_case = detached_heading_case(text, match.start()) or HEADING_CONTEXT_CASES.get(
+            left_word, "nomn"
+        )
         noun_parse = next(
             (
                 candidate
@@ -258,7 +255,9 @@ def normalize_heading_numbers(text: str) -> str:
             ),
             "",
         )
-        target_case = HEADING_CONTEXT_CASES.get(left_word, "nomn")
+        target_case = detached_heading_case(text, match.start()) or HEADING_CONTEXT_CASES.get(
+            left_word, "nomn"
+        )
         noun_parse = next(
             (candidate for candidate in parse_word("глава") if "NOUN" in candidate.tag),
             None,

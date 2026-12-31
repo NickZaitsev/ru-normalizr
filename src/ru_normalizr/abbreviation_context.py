@@ -6,6 +6,25 @@ import re
 from ._morph import MorphParse, parse_word
 from .text_scan import first_non_whitespace_index
 
+# Директива перед библиографической ссылкой не может быть фамилией
+# при соседних инициалах даже с заглавной буквы в начале предложения.
+REFERENCE_DIRECTIVE = r"(?:смотри(?:те)?|сравни(?:те)?)"
+REFERENCE_DIRECTIVE_PATTERN = re.compile(REFERENCE_DIRECTIVE, re.IGNORECASE)
+_DETACHED_HEADING = re.compile(
+    rf"\b(?:(?P<directive>см\.|{REFERENCE_DIRECTIVE})\s+)?(?:ниже|выше|ранее)"
+    r"\s*[,(:]\s*\Z",
+    re.IGNORECASE,
+)
+
+
+def detached_heading_case(text: str, start: int) -> str | None:
+    """«Выше (гл. II)» — вставка, «см. ниже, гл. II» — дополнение."""
+    match = _DETACHED_HEADING.search(text[max(0, start - 64) : start])
+    if match is None:
+        return None
+    return "accs" if match.group("directive") else "nomn"
+
+
 BIRTH_YEAR_ABBREVIATION_PATTERN = re.compile(
     r"(?<!\w)(?P<year>\d{2,4})\s*г\.\s*р\.(?!\w)",
     re.IGNORECASE,

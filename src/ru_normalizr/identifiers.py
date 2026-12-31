@@ -42,6 +42,12 @@ VEHICLE_PLATE_PATTERN = compile_scan(
     r"(?P<series>[A-Za-zА-Яа-яЁё]{2})\s*(?P<region>\d{2,3})(?!\w)",
     re.IGNORECASE,
 )
+# Две координаты и единица длины отличают размер от кода и от
+# наращения «4-х». До расклейки приводим разделитель к знаку размера.
+_LENGTH_DIMENSIONS = compile_scan(
+    r"(?<![\w.])(?P<left>\d+(?:[.,]\d+)?)[ \t]*[хХxX×][ \t]*"
+    r"(?P<right>\d+(?:[.,]\d+)?)[ \t]*(?P<unit>мм|см|дм|м|км)(?!\w)"
+)
 GLUED_NUMBER_WORD_PATTERN = compile_scan(r"(\d+)([а-яА-ЯёЁa-zA-Z+]{1,})")
 
 GLUED_PREPOSITIONS = {
@@ -446,6 +452,7 @@ def drop_superscript_footnote_markers(text: str) -> str:
 
 
 def fix_glued_numbers(text: str) -> str:
+    text = _LENGTH_DIMENSIONS.sub(r"\g<left>×\g<right> \g<unit>", text)
     codes = PlaceholderAllocator(GLUED_CODES, text)
 
     def protect_code(match: re.Match[str]) -> str:
